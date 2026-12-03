@@ -73,7 +73,8 @@ final class WatchdogRuntime: NSObject {
             let commands = bytes.prefix(count)
             if commands.contains(1) { heartbeatLease.receive(now: ProcessInfo.processInfo.systemUptime) }
             // Recovery always wins when both requests arrive together.
-            if commands.contains(2) { restore() }
+            if commands.contains(4) { restoreFromShortcut() }
+            else if commands.contains(2) { restore() }
             if commands.contains(3) && !pendingRestore { supervisor?.requestDisable() }
         } else if count == 0 || errno != EINTR {
             pipeOpen = false
@@ -84,6 +85,20 @@ final class WatchdogRuntime: NSObject {
     }
 
     private func restore() { pendingRestore = true; supervisor?.requestRestore() }
+
+    private func restoreFromShortcut() {
+        pendingRestore = true
+        let lidOpen = DisplayEnvironment.lidClosed() == false
+        // This private command is sent for fresh keyboard input. Reconcile
+        // stale wake flags only with a known open lid.
+        if lidOpen && (!screensAwake || !systemAwake) {
+            screensAwake = true
+            systemAwake = true
+            activityGeneration += 1
+            resumed()
+        }
+        supervisor?.requestManualRestore(wakeObserved: lidOpen)
+    }
 
     private func tick() {
         let now = ProcessInfo.processInfo.systemUptime

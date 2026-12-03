@@ -46,6 +46,14 @@ If display mirroring is enabled, turn it off in macOS Display settings first.
 Windows may remain on the external monitor after the built-in display returns.
 
 RECOVERY
+Before you need it, select “Set up recovery shortcut” in ScreenOff’s settings
+and allow ScreenOff in Privacy & Security → Input Monitoring. Reopen ScreenOff’s
+settings after granting access. Quit and reopen the app if macOS asks.
+With ScreenOff running and the lid open, tap Command eight times within four
+seconds to request restoration, including another attempt after a timeout.
+The internal display stays on for this app session. To resume automatic
+switching, turn “Use built-in display” on, then off.
+
 A confirmed disable is preserved while the same user owns the locked console
 and through display/system sleep. If macOS reactivates the internal panel after
 wake, the helper can reapply disabling after checking the external monitor.

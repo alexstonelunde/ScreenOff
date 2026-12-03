@@ -7,6 +7,7 @@ import CoreServices
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: DisplayController?
+    private var recoveryShortcut: RecoveryShortcut?
     private var contentObservation: AnyCancellable?
     private var settingsWindow: NSWindow?
     private var settingsHost: NSHostingController<SettingsView>?
@@ -53,6 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // A safe update/recovery launch preserves the saved automatic
             // switch while keeping the panel on until an explicit user choice.
             if restoreOnLaunch { controller.setBuiltIn(on: true) }
+            let shortcut = RecoveryShortcut { [weak controller] in controller?.recoverFromShortcut() }
+            recoveryShortcut = shortcut
+            shortcut.refresh()
             controller.start()
         }
         if !previewOnly && !backgroundLaunch && !launchedAtLogin && !Self.isLoginLaunch() {
@@ -67,10 +71,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !previewOnly {
             controller.updateLoginNotice()
             controller.requestEvaluation()
+            recoveryShortcut?.refresh()
         }
         if settingsWindow == nil {
             let host = NSHostingController(rootView: SettingsView(controller: controller,
-                                                                  quit: { NSApp.terminate(nil) }))
+                                                                  quit: { NSApp.terminate(nil) },
+                                                                  recoveryShortcut: recoveryShortcut))
             host.sizingOptions = [.preferredContentSize]
             settingsHost = host
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 374, height: 300),
@@ -123,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !terminationStarted else { return .terminateLater }
         terminationStarted = true
+        recoveryShortcut?.stop()
         settingsWindow?.orderOut(nil)
         DistributedNotificationCenter.default().removeObserver(self)
         Task {

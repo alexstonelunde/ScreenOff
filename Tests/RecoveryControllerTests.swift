@@ -63,6 +63,7 @@ final class FakeRecoveryGuard: RecoveryGuarding {
     var canStart = true
     var starts: [Bool] = []
     var restoreRequests = 0
+    var manualRestoreRequests = 0
     var stops = 0
     var startFails = false
     var hardware: FakeDisplayHardware?
@@ -80,6 +81,10 @@ final class FakeRecoveryGuard: RecoveryGuarding {
         restoreRequests += 1
         engine.request()
         if automaticallyStep { step() }
+    }
+    func requestManualRestore() {
+        manualRestoreRequests += 1
+        requestRestore()
     }
     func step() {
         guard isRunning, let hardware else { return }
@@ -146,6 +151,7 @@ enum RecoveryControllerTests {
     }
 
     static func main() async {
+        await testShortcutRecovery()
         if CommandLine.arguments.contains("--wake-regression") {
             await testMissingScreenWake()
             print("PASS: \(checks) missing-screen-wake controller checks")
@@ -356,6 +362,28 @@ enum RecoveryControllerTests {
         await testConsoleReturnRecovery()
         await testRecoveryOwnership()
         print("PASS: \(checks) controller and persistent-recovery checks (simulated hardware only)")
+    }
+
+    static func testShortcutRecovery() async {
+        let (controller, hardware, helper) = await disabled()
+        helper.automaticallyStep = false
+        hardware.state = fixture(on: false, externals: [])
+        await controller.testEvaluate()
+        expect(helper.restoreRequests > 0 && !hardware.state.builtInIsOn,
+               "automatic restoration is still pending after unplug")
+        helper.automaticallyStep = true
+        controller.recoverFromShortcut()
+        expect(helper.manualRestoreRequests == 1, "shortcut immediately asks the existing helper for a manual retry")
+        await controller.testEvaluate()
+        expect(hardware.state.builtInIsRestored && !controller.usesBuiltInWithExternal,
+               "restoration preserves the saved automatic preference")
+        hardware.state = fixture()
+        controller.testFinishSettling()
+        await controller.testEvaluate()
+        expect(hardware.state.builtInIsRestored, "external reconnection cannot defeat the manual hold")
+        controller.setUsesBuiltInWithExternal(false)
+        await controller.testEvaluate()
+        expect(!hardware.state.builtInIsOn, "explicitly selecting automatic mode ends the hold")
     }
 
     static func testResumeActivityReconciliation() {

@@ -6,6 +6,9 @@ xcrun swiftc -swift-version 5 -module-cache-path .build/module-cache \
     Sources/ScreenOffCore/DisplayPolicy.swift Sources/ScreenOffCore/WatchdogRules.swift \
     Tests/PolicyTests.swift -o .build/policy-tests
 .build/policy-tests
+xcrun swiftc -swift-version 5 -module-cache-path .build/module-cache \
+    Sources/ScreenOffCore/CommandTapSequence.swift Tests/CommandTapSequenceTests.swift -o .build/command-tap-tests
+.build/command-tap-tests
 xcrun swiftc -swift-version 5 -D CONTROLLER_TEST -module-cache-path .build/module-cache \
     Sources/ScreenOffCore/*.swift Sources/ScreenOff/RecoveryGuard.swift \
     Sources/ScreenOff/DisplayController.swift Tests/RecoverySimulation.swift Tests/RecoveryControllerTests.swift \

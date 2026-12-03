@@ -59,6 +59,16 @@ final class WatchdogSupervisor {
         if worker.isRunning && !workerEnabling { worker.cancel() }
     }
 
+    func requestManualRestore(wakeObserved: Bool = false) {
+        requestRestore()
+        // Only the shortcut can supply keyboard activity as wake evidence.
+        // The worker still checks the actual display sleep state.
+        if wakeObserved && lidClosed == false { screensChanged(awake: true) }
+        // The new worker still checks current hardware before enabling. The
+        // gesture can request a fresh check when the last one stalled.
+        if !worker.isRunning && (retryBlocked || awaitingVerification) { allowRetry(after: 0) }
+    }
+
     func sessionChanged(active: Bool) {
         guard sessionActive != active else { return }
         sessionActive = active
@@ -147,11 +157,11 @@ final class WatchdogSupervisor {
         if worker.isRunning { worker.cancel() }
     }
 
-    private func allowRetry() {
+    private func allowRetry(after delay: TimeInterval = 0.5) {
         activityEpoch += 1
         retryBlocked = false
         awaitingVerification = false
-        retryAt = clock() + 0.5
+        retryAt = clock() + delay
     }
 
     private func launch(on: Bool) {

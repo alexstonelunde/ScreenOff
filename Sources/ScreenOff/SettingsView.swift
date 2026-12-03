@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var controller: DisplayController
     var quit: () -> Void
+    var recoveryShortcut: RecoveryShortcut? = nil
     private let accent = Color(red: 0.08, green: 0.56, blue: 0.46)
 
     var body: some View {
@@ -77,6 +78,11 @@ struct SettingsView: View {
             }
             .padding(.top, 14)
 
+            if let recoveryShortcut {
+                RecoveryShortcutSettings(shortcut: recoveryShortcut)
+                    .padding(.top, 16)
+            }
+
             DisplayRoleSettingsView(topology: controller.snapshot, displayBusy: controller.busy,
                                     previewOnly: controller.displayRolePreviewOnly)
                 .padding(.top, 16)
@@ -86,5 +92,25 @@ struct SettingsView: View {
         .frame(width: 374)
         .tint(accent)
         .accentColor(accent)
+    }
+}
+
+private struct RecoveryShortcutSettings: View {
+    @ObservedObject var shortcut: RecoveryShortcut
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Emergency display recovery")
+                .font(.system(size: 13, weight: .medium))
+            if shortcut.isListening {
+                Text("With the lid open, tap Command 8 times quickly to restore the built-in display.")
+            } else {
+                Text("Allow Input Monitoring in System Settings to use the Command recovery shortcut.")
+                Button("Set up recovery shortcut") { shortcut.requestPermission() }
+            }
+        }
+        .font(.system(size: 11))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

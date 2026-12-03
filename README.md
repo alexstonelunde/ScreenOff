@@ -68,6 +68,10 @@ To request manual recovery, even when the app is not running:
 /Applications/ScreenOff.app/Contents/MacOS/ScreenOff --recover
 ```
 
+While ScreenOff is running, you can also **tap either Command key eight times within four seconds**, with the lid open. Set up the shortcut in ScreenOff’s settings before you need it. Select **Set up recovery shortcut**, allow ScreenOff in **System Settings → Privacy & Security → Input Monitoring**, then reopen ScreenOff’s settings. Quit and reopen the app if macOS asks. The shortcut works in the background when macOS delivers keyboard events to ScreenOff.
+
+The gesture requests restoration and gives the watchdog another attempt if recovery timed out or verification stalled. It holds the built-in display on for the current app session and preserves your saved preference. To resume automatic switching, turn **Use built-in display** on, then off. The shortcut listens passively and stores no keystrokes. ScreenOff must be responsive enough to handle keyboard input, and the watchdog waits until it detects an open lid and awake displays.
+
 If the macOS API does not respond, close and open the lid or reconnect the monitor. If necessary, log out or restart the Mac.
 
 ## Building and testing

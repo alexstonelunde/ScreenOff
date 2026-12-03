@@ -7,6 +7,7 @@ protocol RecoveryGuarding: AnyObject {
     var canStart: Bool { get }
     func start(restoring: Bool) throws
     func requestRestore()
+    func requestManualRestore()
     func requestDisable()
     func remember(_ snapshot: DisplaySnapshot)
     func stop()
@@ -89,6 +90,14 @@ final class RecoveryGuard: RecoveryGuarding {
     func requestRestore() {
         guard !restoreSent, isRunning, let input else { return }
         var command: UInt8 = 2
+        if Darwin.write(input.fileDescriptor, &command, 1) == 1 { restoreSent = true }
+    }
+
+    func requestManualRestore() {
+        // Explicit gestures can rearm an inhibited restore even when a normal
+        // request was already sent. Once restoring, this lease cannot disable.
+        guard isRunning, let input else { return }
+        var command: UInt8 = 4
         if Darwin.write(input.fileDescriptor, &command, 1) == 1 { restoreSent = true }
     }
 

@@ -131,6 +131,16 @@ enum SupervisorTests {
     }
 
     static func main() {
+        if CommandLine.arguments.contains("--manual-restore") {
+            testManualRecoveryRetry()
+            testManualRecoveryWhileAwaitingVerification()
+            testShortcutRepairsMissedWake()
+            print("PASS: \(checks) manual recovery checks")
+            return
+        }
+        testManualRecoveryRetry()
+        testManualRecoveryWhileAwaitingVerification()
+        testShortcutRepairsMissedWake()
         if CommandLine.arguments.contains("--late-completion") {
             testLateCompletion()
             print("PASS: \(checks) late-completion and serialisation checks")
@@ -397,5 +407,78 @@ enum SupervisorTests {
                    "lid opening alone restores the remembered panel after locked unplug")
         }
         print("PASS: \(checks) production supervisor checks, including locked clamshell unplug and eight-hour simulations")
+    }
+
+    static func testManualRecoveryRetry() {
+        var now: TimeInterval = 0
+        let worker = ControlledTransaction()
+        let supervisor = WatchdogSupervisor(snapshot: state(on: false, external: false),
+                                             worker: worker, clock: { now }, restored: {})
+        supervisor.requestRestore()
+        supervisor.tick()
+        worker.finish(.timedOut)
+        now = 10
+        supervisor.requestRestore()
+        supervisor.tick()
+        expect(worker.requests.count == 1, "ordinary restore leaves timeout inhibition in place")
+
+        supervisor.requestManualRestore()
+        supervisor.tick()
+        expect(worker.requests.count == 2 && worker.requests.last?.on == true,
+               "explicit recovery can retry an enable despite unchanged topology")
+        supervisor.requestManualRestore()
+        supervisor.requestDisable()
+        supervisor.tick()
+        expect(worker.requests.count == 2, "manual restore cannot overlap a worker or allow disabling")
+        worker.finish(.timedOut)
+        now = 20
+        supervisor.requestRestore()
+        supervisor.tick()
+        expect(worker.requests.count == 2, "a failed manual retry still requires new activity")
+
+        supervisor.screensChanged(awake: false)
+        supervisor.requestManualRestore()
+        supervisor.tick()
+        expect(worker.requests.count == 2, "manual recovery waits while displays are asleep")
+        supervisor.lidChanged(closed: true)
+        supervisor.screensChanged(awake: true)
+        supervisor.requestManualRestore()
+        now += 1
+        supervisor.tick()
+        expect(worker.requests.count == 2, "manual recovery waits while the lid is closed")
+    }
+
+    static func testManualRecoveryWhileAwaitingVerification() {
+        var now: TimeInterval = 0
+        let worker = ControlledTransaction()
+        let supervisor = WatchdogSupervisor(snapshot: state(on: false, external: false),
+                                             worker: worker, clock: { now }, restored: {})
+        supervisor.requestRestore()
+        supervisor.tick()
+        worker.finish(.completed)
+        now = 10
+        supervisor.tick()
+        expect(worker.requests.count == 1, "automatic recovery waits for verification")
+        supervisor.requestManualRestore()
+        supervisor.tick()
+        expect(worker.requests.count == 2 && worker.requests.last?.on == true,
+               "explicit recovery requests a fresh enable preflight while verification is stalled")
+    }
+
+    static func testShortcutRepairsMissedWake() {
+        var now: TimeInterval = 0
+        let worker = ControlledTransaction()
+        let supervisor = WatchdogSupervisor(snapshot: state(on: false, external: false),
+                                             worker: worker, clock: { now }, restored: {})
+        supervisor.screensChanged(awake: false)
+        supervisor.systemChanged(awake: false)
+        supervisor.requestRestore()
+        supervisor.tick()
+        expect(worker.requests.isEmpty, "ordinary restoration cannot repair missed wake flags")
+        supervisor.requestManualRestore(wakeObserved: true)
+        now += 1
+        supervisor.tick()
+        expect(worker.requests.count == 1 && worker.requests.last?.on == true,
+               "awake keyboard input permits an open-lid recovery attempt")
     }
 }

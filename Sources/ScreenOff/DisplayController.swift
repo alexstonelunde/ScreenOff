@@ -79,6 +79,9 @@ final class DisplayController: ObservableObject {
         if let notice { return notice }
         if busy { return "Switching displays…" }
         if snapshot.lidClosed { return "MacBook lid is closed" }
+        if manualRecoveryHold && automatic && snapshot.builtInIsRestored {
+            return "Recovery hold is on. Turn the display switch on, then off to resume automatic switching."
+        }
         if snapshot.builtIn == nil { return "Built-in display not found" }
         if snapshot.displays.contains(where: { $0.online && $0.mirrored }) {
             return "Turn off display mirroring in macOS to disable this screen"
@@ -243,7 +246,7 @@ final class DisplayController: ObservableObject {
                 let keepMissingPanelOff = self.hasDisabled && self.automatic && !self.policy.inhibited
                     && self.snapshot.builtIn == nil && !self.snapshot.externalDisplays.isEmpty
                     && !self.snapshot.displays.contains(where: { $0.online && $0.mirrored })
-                let desired = keepMissingPanelOff ? false : policyDesired
+                let desired = self.manualRecoveryHold || (!keepMissingPanelOff && policyDesired)
                 if !self.hasDisabled && self.snapshot.builtIn != nil &&
                     !self.snapshot.builtInIsOn && !self.snapshot.lidClosed {
                     // A previous process or a sleep transition may have left
@@ -404,6 +407,19 @@ final class DisplayController: ObservableObject {
     }
 
     @objc private func emergencyRestore() {
+        holdBuiltInDisplayOn()
+    }
+
+    func recoverFromShortcut() {
+        guard !previewOnly, !stopping else { return }
+        // Send the retry before evaluating topology. The watchdog retains the
+        // last known panel ID even if unplugging hides it from WindowServer.
+        guardProcess.requestManualRestore()
+        recoveryAttempts.reset()
+        holdBuiltInDisplayOn()
+    }
+
+    private func holdBuiltInDisplayOn() {
         policy.stopAfterFailure()
         manualRecoveryHold = true
         activity.setSystemAwake(true, now: recoveryClock())
